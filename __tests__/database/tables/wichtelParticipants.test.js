@@ -119,6 +119,62 @@ describe('wichtelParticipants', () => {
             });
         });
 
+        describe('getParticipant', () => {
+            test('should return the participant with the given id', async () => {
+                // Arrange
+                const participant = { id: '123', steamName: 'Steam1', steamFriendCode: '123456', participates: 0 };
+                const mockConnection = {
+                    query: jest.fn().mockResolvedValue([[participant]]),
+                    release: jest.fn(),
+                };
+                getConnection.mockResolvedValue(mockConnection);
+
+                // Act
+                const result = await wichtelParticipants.getParticipant('123');
+
+                // Assert
+                expect(mockConnection.query).toHaveBeenCalledWith(
+                    'SELECT * FROM wichtel_participants WHERE id = ?',
+                    ['123'],
+                );
+                expect(result).toEqual(participant);
+                expect(mockConnection.release).toHaveBeenCalled();
+            });
+
+            test('should return null if there is no participant', async () => {
+                // Arrange
+                const mockConnection = {
+                    query: jest.fn().mockResolvedValue([[]]),
+                    release: jest.fn(),
+                };
+                getConnection.mockResolvedValue(mockConnection);
+
+                // Act
+                const result = await wichtelParticipants.getParticipant('123');
+
+                // Assert
+                expect(result).toBeNull();
+                expect(mockConnection.release).toHaveBeenCalled();
+            });
+
+            test('should return null on error', async () => {
+                // Arrange
+                const mockConnection = {
+                    query: jest.fn().mockRejectedValue(new Error('Error while querying database.')),
+                    release: jest.fn(),
+                };
+                getConnection.mockResolvedValue(mockConnection);
+
+                // Act
+                const result = await wichtelParticipants.getParticipant('123');
+
+                // Assert
+                expect(result).toBeNull();
+                expect(logger.error).toHaveBeenCalled();
+                expect(mockConnection.release).toHaveBeenCalled();
+            });
+        });
+
         describe('insertOrUpdateParticipant', () => {
             test('should insert participant', async () => {
                 // Arrange

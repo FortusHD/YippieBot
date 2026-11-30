@@ -26,6 +26,24 @@ module.exports = {
     },
 
     /**
+     * Fetches a single participant (participating or not) by their Discord id. Participants stay in the table after
+     * a wichteln ended, so the saved Steam data can be reused for the next one.
+     *
+     * @param {string} id - The Discord id of the participant.
+     * @return {Promise<Object|null>} The participant record, or null if there is none (or on error).
+     */
+    getParticipant(id) {
+        return withConnection({
+            file: __filename,
+            error: `Error while getting the participant: ${id}`,
+            fallback: null,
+        }, async (connection) => {
+            const [result] = await connection.query('SELECT * FROM wichtel_participants WHERE id = ?', [id]);
+            return result[0] ?? null;
+        });
+    },
+
+    /**
      * Inserts a new participant into the database or updates the existing participant's information.
      *
      * @param {Object} participant - The participant data to insert or update.

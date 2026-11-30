@@ -6,29 +6,49 @@ const {
     isValidFriendCode, isValidSteamName, MAX_FRIEND_CODE_LENGTH, MAX_STEAM_NAME_LENGTH,
 } = require('../util/steam');
 
-// Adds current user to the participants with the steam data
-module.exports = {
-    data: new ModalBuilder()
+/**
+ * Builds the modal to enter the steam data.
+ *
+ * @param {Object} [participant] - Already saved data of the user, used to prefill the inputs.
+ * @param {string} [participant.steamName] - The saved steam name.
+ * @param {string|number} [participant.steamFriendCode] - The saved steam friend code.
+ * @return {ModalBuilder} The modal.
+ */
+function buildWichtelModal(participant) {
+    const steamName = new TextInputBuilder()
+        .setCustomId('steamName')
+        .setLabel('Steam Name')
+        .setStyle(TextInputStyle.Short)
+        .setMaxLength(MAX_STEAM_NAME_LENGTH)
+        .setRequired(true);
+    const steamFriendCode = new TextInputBuilder()
+        .setCustomId('steamFriendCode')
+        .setLabel('Steam Freundes-Code (nur Zahlen)')
+        .setPlaceholder('z.B. 52079950')
+        .setStyle(TextInputStyle.Short)
+        .setMaxLength(MAX_FRIEND_CODE_LENGTH)
+        .setRequired(true);
+
+    if (participant?.steamName) {
+        steamName.setValue(String(participant.steamName).slice(0, MAX_STEAM_NAME_LENGTH));
+    }
+    if (participant?.steamFriendCode) {
+        steamFriendCode.setValue(String(participant.steamFriendCode).slice(0, MAX_FRIEND_CODE_LENGTH));
+    }
+
+    return new ModalBuilder()
         .setCustomId('steamData')
         .setTitle('Steam-Daten')
         .addComponents(
-            new ActionRowBuilder().addComponents(
-                new TextInputBuilder()
-                    .setCustomId('steamName')
-                    .setLabel('Steam Name')
-                    .setStyle(TextInputStyle.Short)
-                    .setMaxLength(MAX_STEAM_NAME_LENGTH)
-                    .setRequired(true),
-            ), new ActionRowBuilder().addComponents(
-                new TextInputBuilder()
-                    .setCustomId('steamFriendCode')
-                    .setLabel('Steam Freundes-Code (nur Zahlen)')
-                    .setPlaceholder('z.B. 52079950')
-                    .setStyle(TextInputStyle.Short)
-                    .setMaxLength(MAX_FRIEND_CODE_LENGTH)
-                    .setRequired(true),
-            ),
-        ),
+            new ActionRowBuilder().addComponents(steamName),
+            new ActionRowBuilder().addComponents(steamFriendCode),
+        );
+}
+
+// Adds current user to the participants with the steam data
+module.exports = {
+    data: buildWichtelModal(),
+    buildWichtelModal,
     async execute(interaction) {
         logger.info(`Handling wichtel modal submission by "${interaction.user.tag}".`);
 
