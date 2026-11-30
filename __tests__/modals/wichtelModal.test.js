@@ -24,6 +24,30 @@ describe('wichtelModal', () => {
         expect(wichtelModal.data.data.custom_id).toBe('steamData');
     });
 
+    describe('buildWichtelModal', () => {
+        const inputValues = modal => modal.toJSON().components.map(row => row.components[0].value);
+
+        test('should build an empty modal without saved data', () => {
+            expect(inputValues(wichtelModal.buildWichtelModal())).toEqual([undefined, undefined]);
+        });
+
+        test('should prefill the inputs with the saved data', () => {
+            const modal = wichtelModal.buildWichtelModal({ steamName: 'Name', steamFriendCode: 52079950 });
+
+            expect(modal.toJSON().custom_id).toBe('steamData');
+            expect(inputValues(modal)).toEqual(['Name', '52079950']);
+        });
+
+        test('should cut saved values that are too long', () => {
+            const modal = wichtelModal.buildWichtelModal({
+                steamName: 'a'.repeat(50),
+                steamFriendCode: '1'.repeat(20),
+            });
+
+            expect(inputValues(modal)).toEqual(['a'.repeat(32), '1'.repeat(10)]);
+        });
+    });
+
     describe('wichtelModal.execute', () => {
         let mockInteraction;
         let mockMember;

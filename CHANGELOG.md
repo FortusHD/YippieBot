@@ -6,6 +6,14 @@ All notable changes to the Yippie-Bot project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] - 2026-11-30
+### Added
+- Wichteln: returning participants no longer have to enter their Steam name and friend code again. If their data is already saved, `Teilnehmen` shows the saved data and asks if it is still correct (`Ja, teilnehmen` / `Daten ändern`). `Daten ändern` opens the modal prefilled with the saved data. New users still get the empty modal.
+- `getParticipant(id)` in `src/database/tables/wichtelParticipants.js`.
+
+### Changed
+- Wichteln: users that already participate get a clear message with their saved data and the option to change it, instead of being asked for the data again.
+
 ## [3.1.0] - 2026-11-24
 ### Added
 - Database schema migrations (`src/database/migrations`, `migrator.js`): schema changes are numbered files that are applied once on startup and recorded in the `schema_migrations` table. A MySQL advisory lock prevents two instances from migrating at the same time. The table modules in `src/database/tables` now only contain queries, no schema. See `src/database/migrations/README.md`.
