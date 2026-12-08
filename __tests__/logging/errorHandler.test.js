@@ -2,7 +2,13 @@
 const logger = require('../../src/logging/logger.js');
 const { getEnv, getAdminUserId } = require('../../src/util/config');
 const { buildErrorEmbed } = require('../../src/util/embedBuilder');
-const { ErrorType, handleError, withErrorHandling, resetAlertRateLimit } = require('../../src/logging/errorHandler');
+const {
+    ErrorType,
+    handleError,
+    handleUnhandledRejection,
+    withErrorHandling,
+    resetAlertRateLimit,
+} = require('../../src/logging/errorHandler');
 
 // Mock
 jest.mock('../../src/logging/logger.js', () => ({
@@ -408,6 +414,66 @@ describe('errorHandler', () => {
             expect(logger.warn).toHaveBeenCalledWith(
                 expect.stringContaining('Failed to follow up on interaction'),
             );
+        });
+    });
+
+    describe('handleUnhandledRejection', () => {
+        let mockClient;
+
+        beforeEach(() => {
+            mockClient = { users: { fetch: jest.fn().mockRejectedValue(new Error('no admin')) } };
+            getEnv.mockReturnValue('true');
+        });
+
+        test('should only log the known Riffy empty-queue rejection', () => {
+            // Arrange
+            const error = new Error('Unable to play for Player with Guild Id 123, Queue is empty (length: 0)!');
+
+            // Act
+            handleUnhandledRejection(error, mockClient);
+
+            // Assert
+            expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Ignored play() on an empty queue'));
+            expect(logger.error).not.toHaveBeenCalled();
+            expect(mockClient.users.fetch).not.toHaveBeenCalled();
+        });
+
+        test('should report errors with name and origin instead of the promise', async () => {
+            // Arrange
+            const error = new TypeError('boom');
+            error.stack = 'TypeError: boom\n    at doThing (/app/src/thing.js:1:1)\n    at other (/app/o.js:2:2)';
+
+            // Act
+            handleUnhandledRejection(error, mockClient);
+
+            // Assert
+            expect(logger.error).toHaveBeenCalledWith('INTERNAL_ERROR: boom', 'Unhandled Rejection');
+            const context = { name: 'TypeError', origin: 'at doThing (/app/src/thing.js:1:1)' };
+            expect(logger.warn).toHaveBeenCalledWith(`Error context: ${JSON.stringify(context)}`);
+            expect(mockClient.users.fetch).toHaveBeenCalled();
+        });
+
+        test('should not add an origin if the error has no stack', () => {
+            // Arrange
+            const error = new Error('no stack');
+            error.stack = undefined;
+
+            // Act
+            handleUnhandledRejection(error, mockClient);
+
+            // Assert
+            expect(logger.warn).toHaveBeenCalledWith(`Error context: ${JSON.stringify({ name: 'Error' })}`);
+        });
+
+        test.each([
+            ['plain string', 'plain string'],
+            [{ code: 42 }, '{ code: 42 }'],
+        ])('should report non-error reasons (%p)', (reason, expected) => {
+            // Act
+            handleUnhandledRejection(reason, mockClient);
+
+            // Assert
+            expect(logger.warn).toHaveBeenCalledWith(`Error context: ${JSON.stringify({ reason: expected })}`);
         });
     });
 

@@ -24,7 +24,7 @@ const { getVersion } = require('../util/readVersion');
 const { Riffy } = require('riffy');
 const deploy = require('./deployCommands');
 const config = require('../util/config');
-const { handleError, ErrorType } = require('../logging/errorHandler');
+const { handleError, handleUnhandledRejection, ErrorType } = require('../logging/errorHandler');
 const { initializeComponents } = require('../util/util');
 const { start } = require('../health/healthEndpoint');
 const { setup, close: closeDatabase } = require('../database/database');
@@ -308,14 +308,7 @@ deployed.then(() => {
         }
     });
 
-    process.on('unhandledRejection', (reason, promise) => {
-        handleError(reason, 'Unhandled Rejection', {
-            type: ErrorType.INTERNAL_ERROR,
-            context: { promise: promise.toString() },
-            interaction: { client },
-            silent: true,
-        });
-    });
+    process.on('unhandledRejection', (reason) => handleUnhandledRejection(reason, client));
 
     let shuttingDown = false;
 

@@ -112,6 +112,24 @@ describe('trackErrorListener', () => {
             expect(trackError.formatPayload(payload)).toBe(expected);
         });
 
+        test('should strip stack frames and skip a cause that repeats the message', () => {
+            const result = trackError.formatPayload({
+                exception: {
+                    message: 'All clients failed.\n\nClient [A] failed: boom\n\tat foo(B.java:1)\n    at baz(Q.java:2)',
+                    severity: 'suspicious',
+                    cause: 'dev.lavalink.AllFailedException: All clients failed.\n\nClient [A] failed: boom\n\tat foo',
+                },
+            });
+            expect(result).toBe('All clients failed.\nClient [A] failed: boom (severity: suspicious)');
+        });
+
+        test('should keep a cause that differs from the message', () => {
+            const result = trackError.formatPayload({
+                exception: { message: 'Load failed', cause: 'java.io.IOException: Connection reset' },
+            });
+            expect(result).toBe('Load failed | Cause: java.io.IOException: Connection reset');
+        });
+
         test('should truncate very long causes', () => {
             const result = trackError.formatPayload({ exception: { message: 'm', cause: 'x'.repeat(600) } });
             expect(result).toBe(`m | Cause: ${'x'.repeat(500)}...`);

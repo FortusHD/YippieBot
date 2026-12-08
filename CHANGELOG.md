@@ -6,6 +6,21 @@ All notable changes to the Yippie-Bot project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.2] - 2026-12-08
+### Added
+- `handleUnhandledRejection` in `src/logging/errorHandler.js`, used by the `unhandledRejection` handler in `main.js`.
+
+### Changed
+- Unhandled rejections: the error report (log and admin alert) now contains the error name and where it was thrown instead of the useless `{"promise":"[object Promise]"}`. Rejections that are not errors include the rejection reason.
+- Track errors: Java stack frames and blank lines are removed from the Lavalink exception message, and the cause is only appended if it differs from the message (it usually repeats it).
+
+### Fixed
+- Riffy calls `play()` with an empty queue after a track failed to load (`loadFailed`). The resulting "Queue is empty" rejection is now only logged as a warning and no longer sends an alert to the admin; the track error itself is reported by the `trackError` listener.
+
+## [3.2.1] - 2026-12-08
+### Changed
+- Track errors (`src/riffy/track/trackError.js`): the log shows the Lavalink exception (message, severity, cause) and the track URL instead of `[object Object]`. Long causes are truncated to 500 characters.
+
 ## [3.2.0] - 2026-11-30
 ### Added
 - Wichteln: returning participants no longer have to enter their Steam name and friend code again. If their data is already saved, `Teilnehmen` shows the saved data and asks if it is still correct (`Ja, teilnehmen` / `Daten ändern`). `Daten ändern` opens the modal prefilled with the saved data. New users still get the empty modal.

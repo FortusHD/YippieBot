@@ -3,6 +3,25 @@ const logger = require('../../logging/logger');
 const MAX_CAUSE_LENGTH = 500;
 
 /**
+ * Removes Java stack frames ("    at foo.Bar(Bar.java:1)") and blank lines, which only make the log unreadable.
+ */
+function stripStackFrames(text) {
+    return text
+        .split('\n')
+        .filter(line => line.trim() !== '' && !/^\s+at\s/.test(line))
+        .join('\n');
+}
+
+/**
+ * Lavalink usually repeats the exception message in the cause ("my.Exception: <message>").
+ * In that case the cause adds nothing.
+ */
+function isRedundantCause(cause, message) {
+    const causeMessage = cause.replace(/^[\w.$]+: /, '').split('\n')[0];
+    return causeMessage !== '' && message.includes(causeMessage);
+}
+
+/**
  * Builds a readable description from a Lavalink TrackExceptionEvent payload
  * (`{ exception: { message, severity, cause } }`). Falls back to plain strings/JSON.
  */
@@ -24,13 +43,16 @@ function formatPayload(payload) {
         }
     }
 
-    let text = message || 'Unknown error';
+    const cleanMessage = stripStackFrames(message || 'Unknown error');
+    let text = cleanMessage;
     if (exception.severity) {
         text += ` (severity: ${exception.severity})`;
     }
     if (exception.cause) {
-        const cause = String(exception.cause);
-        text += ` | Cause: ${cause.length > MAX_CAUSE_LENGTH ? `${cause.slice(0, MAX_CAUSE_LENGTH)}...` : cause}`;
+        const cause = stripStackFrames(String(exception.cause));
+        if (!isRedundantCause(cause, cleanMessage)) {
+            text += ` | Cause: ${cause.length > MAX_CAUSE_LENGTH ? `${cause.slice(0, MAX_CAUSE_LENGTH)}...` : cause}`;
+        }
     }
     return text;
 }

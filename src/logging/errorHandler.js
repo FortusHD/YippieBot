@@ -1,4 +1,5 @@
 // Imports
+const util = require('node:util');
 const logger = require('../logging/logger.js');
 const { getEnv, getAdminUserId } = require('../util/config');
 const { buildErrorEmbed } = require('../util/embedBuilder');
@@ -278,6 +279,44 @@ function handleError(error, source, options = {}) {
     }
 }
 
+// Riffy calls player.play() after a failed track (trackEnd reason "loadFailed") even if the queue is empty.
+// The resulting rejection is harmless, since the track error itself is already logged by the trackError listener.
+const RIFFY_EMPTY_QUEUE_PATTERN = /^Unable to play for Player with Guild Id \d+, Queue is empty/;
+
+/**
+ * Handles a promise rejection nobody caught (process `unhandledRejection`).
+ * The known harmless Riffy "queue is empty" rejection is only logged, everything else is reported as an error.
+ *
+ * @param {unknown} reason - The rejection reason.
+ * @param {object} client - The Discord client, used to alert the admin.
+ * @return {void}
+ */
+function handleUnhandledRejection(reason, client) {
+    if (reason instanceof Error && RIFFY_EMPTY_QUEUE_PATTERN.test(reason.message)) {
+        logger.warn(`[RIFFY] Ignored play() on an empty queue after a failed track: ${reason.message}`);
+        return;
+    }
+
+    const context = {};
+    if (reason instanceof Error) {
+        context.name = reason.name;
+        // First stack frame after the message line shows where the error was thrown
+        const origin = reason.stack?.split('\n').slice(1).find(line => line.trim().startsWith('at '));
+        if (origin) {
+            context.origin = origin.trim();
+        }
+    } else {
+        context.reason = typeof reason === 'string' ? reason : util.inspect(reason, { depth: 1 });
+    }
+
+    handleError(reason, 'Unhandled Rejection', {
+        type: ErrorType.INTERNAL_ERROR,
+        context,
+        interaction: { client },
+        silent: true,
+    });
+}
+
 /**
  * Wraps an async function with error handling
  *
@@ -302,6 +341,7 @@ function withErrorHandling(fn, source, options = {}) {
 module.exports = {
     ErrorType,
     handleError,
+    handleUnhandledRejection,
     withErrorHandling,
     resetAlertRateLimit,
 };
