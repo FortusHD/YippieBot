@@ -1,10 +1,47 @@
 const logger = require('../../logging/logger');
 
+const MAX_CAUSE_LENGTH = 500;
+
+/**
+ * Builds a readable description from a Lavalink TrackExceptionEvent payload
+ * (`{ exception: { message, severity, cause } }`). Falls back to plain strings/JSON.
+ */
+function formatPayload(payload) {
+    if (payload === null || payload === undefined) {
+        return 'Unknown error';
+    }
+    if (typeof payload === 'string') {
+        return payload;
+    }
+
+    const exception = payload.exception ?? payload;
+    const message = exception.message || payload.message;
+    if (!message && !exception.cause) {
+        try {
+            return JSON.stringify(payload);
+        } catch {
+            return String(payload);
+        }
+    }
+
+    let text = message || 'Unknown error';
+    if (exception.severity) {
+        text += ` (severity: ${exception.severity})`;
+    }
+    if (exception.cause) {
+        const cause = String(exception.cause);
+        text += ` | Cause: ${cause.length > MAX_CAUSE_LENGTH ? `${cause.slice(0, MAX_CAUSE_LENGTH)}...` : cause}`;
+    }
+    return text;
+}
+
 module.exports = {
     name: 'trackError',
+    formatPayload,
     async execute(player, track, payload) {
         const trackTitle = track?.info?.title || track.name || 'Unknown Title';
-        logger.warn(`[RIFFY] Error while playing track "${trackTitle}": ${payload}`);
+        const trackUri = track?.info?.uri ? ` (${track.info.uri})` : '';
+        logger.warn(`[RIFFY] Error while playing track "${trackTitle}"${trackUri}: ${formatPayload(payload)}`);
 
         // Attempt to recover by skipping to the next track if available
         try {

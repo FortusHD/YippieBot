@@ -78,6 +78,52 @@ describe('trackErrorListener', () => {
         },
     );
 
+    test('should log exception details and track URI from a Lavalink payload', async () => {
+        // Arrange
+        mockPlayer = setupPlayer(0);
+        mockTrack = { info: { title: 'Vendetta', uri: 'https://youtu.be/abc' } };
+        mockPayload = {
+            exception: {
+                message: 'Something went wrong',
+                severity: 'suspicious',
+                cause: 'AllClientsFailedException: All clients failed',
+            },
+        };
+
+        // Act
+        await trackError.execute(mockPlayer, mockTrack, mockPayload);
+
+        // Assert
+        expect(logger.warn).toHaveBeenCalledWith(
+            '[RIFFY] Error while playing track "Vendetta" (https://youtu.be/abc): ' +
+            'Something went wrong (severity: suspicious) | Cause: AllClientsFailedException: All clients failed',
+        );
+    });
+
+    describe('formatPayload', () => {
+        test.each([
+            [null, 'Unknown error'],
+            [undefined, 'Unknown error'],
+            ['plain text', 'plain text'],
+            [{ message: 'top level' }, 'top level'],
+            [{ exception: { cause: 'only cause' } }, 'Unknown error | Cause: only cause'],
+            [{ foo: 'bar' }, '{"foo":"bar"}'],
+        ])('should format %p as %p', (payload, expected) => {
+            expect(trackError.formatPayload(payload)).toBe(expected);
+        });
+
+        test('should truncate very long causes', () => {
+            const result = trackError.formatPayload({ exception: { message: 'm', cause: 'x'.repeat(600) } });
+            expect(result).toBe(`m | Cause: ${'x'.repeat(500)}...`);
+        });
+
+        test('should fall back to String() for non-serializable payloads', () => {
+            const circular = {};
+            circular.self = circular;
+            expect(trackError.formatPayload(circular)).toBe('[object Object]');
+        });
+    });
+
     test('should not try to recover if player is not running', async () => {
         // Arrange
         mockPlayer = setupPlayer(1, false);
